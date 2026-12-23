@@ -744,7 +744,7 @@ html[data-theme="light"] .overlay { background: rgba(20,21,24,.22); }
         <button class="btn btn-quiet btn-sm" onclick="loadData()" id="refresh-btn" title="Reload from Google Sheets (R)"><i data-i="refresh"></i>Refresh</button>
         <button class="icon-btn" onclick="toggleTheme()" title="Toggle theme (T)" id="theme-btn" style="margin-left:auto"><i data-i="moon"></i></button>
       </div>
-      <div class="build">Live from Google Sheets · build 2026-12-23d</div>
+      <div class="build">Live from Google Sheets · build 2026-12-23e retail-skus</div>
     </div>
   </aside>
 
@@ -1284,13 +1284,13 @@ const SECTIONS = {
 // VERTICALS — account classification, saved to the sheet
 // ═════════════════════════════════════════════════════════
 const VERTICAL_OPTIONS = [
-  'Coffee Shop', 'Bakery', 'Restaurant', 'Resort / Hotel', 'Country Club',
+  'Coffee Shop', 'Cafe / Bakery', 'Restaurant', 'Resort / Hotel', 'Country Club',
   'Grocery / Market', 'Distributor', 'Big Box (Costco)', 'Stadium / Venue',
   'Corporate / Office', 'Gift Shop', 'Water Park / Attraction', 'Other',
 ];
 // A stable color per vertical for the map and charts (mid-tones that read on both themes)
 const VERTICAL_COLORS = {
-  'Coffee Shop': '#2fae96', 'Bakery': '#58c4b3', 'Restaurant': '#d9902f',
+  'Coffee Shop': '#2fae96', 'Cafe / Bakery': '#58c4b3', 'Restaurant': '#d9902f',
   'Resort / Hotel': '#8b6fd6', 'Country Club': '#3f86c6', 'Grocery / Market': '#3aa368',
   'Distributor': '#cc5a8c', 'Big Box (Costco)': '#dd6248', 'Stadium / Venue': '#a7834a',
   'Corporate / Office': '#7a8290', 'Gift Shop': '#c062a6', 'Water Park / Attraction': '#3aa9bf',
@@ -1427,7 +1427,64 @@ function onDataLoaded(data) {
   refreshEverything();
   updateNavCounts();
   hideLoading();
+  loadRetailSkus();
   document.getElementById('error-banner').style.display = 'none';
+}
+
+// Retail Orders column O (portal SKUs) comes through the separate alerts script,
+// so the shared order-portal backend is never changed.
+let RETAIL_SKU_STATE = { status: 'not loaded', rows: 0 };
+function loadRetailSkus() {
+  if (ALERTS_ENDPOINT.indexOf('PASTE_') === 0) { RETAIL_SKU_STATE = { status: 'alerts script not connected', rows: 0 }; return; }
+  const cb = 'retailSkuCb_' + Date.now();
+  const s = document.createElement('script');
+  const done = () => { delete window[cb]; if (s.parentNode) s.parentNode.removeChild(s); };
+  const t = setTimeout(() => { done(); RETAIL_SKU_STATE = { status: 'timed out', rows: 0 }; }, 30000);
+  window[cb] = data => {
+    clearTimeout(t); done();
+    if (!data || !data.ok) { RETAIL_SKU_STATE = { status: 'error: ' + ((data && data.error) || 'no response'), rows: 0 }; if (currentAna === 'sku') renderAnalytics(); return; }
+    const map = data.rows || {};
+    let n = 0;
+    RAW_ORDERS.forEach(o => {
+      if (o.source !== 'Retail' || !o.row || !/retail/i.test(o.sheet || '')) return;
+      const txt = map[o.row];
+      if (txt && !o.product) { o.product = txt; o.productFromPortal = true; n++; }
+    });
+    RETAIL_SKU_STATE = { status: 'ok', rows: n, tab: data.tab, column: data.column };
+    buildCustomers();
+    if (currentView === 'analytics') renderAnalytics();
+    else if (activeKey) { const c = CUSTOMERS.find(x => x.key === activeKey); if (c) renderDetail(c); }
+  };
+  s.src = ALERTS_ENDPOINT + '?action=retailSkus&callback=' + cb + '&t=' + Date.now();
+  s.onerror = () => { clearTimeout(t); done(); RETAIL_SKU_STATE = { status: 'could not reach alerts script', rows: 0 }; };
+  document.head.appendChild(s);
+}
+
+// Order-portal SKU text: one item per line or comma, each with a quantity
+// e.g. "Mac Pop Birthday x 10, Mac Pop Strawberry (20)" or "2 x 110297 Mac Pop Cotton Candy"
+function parsePortalSkus(text) {
+  const items = [];
+  String(text).split(/\n|;|,(?![^(]*\))/).map(s => s.trim()).filter(Boolean).forEach(piece => {
+    const low = piece.toLowerCase();
+    let qty = null, m;
+    if ((m = low.match(/(?:x|qty:?|quantity:?|×)\s*(\d{1,5})\b/))) qty = +m[1];
+    else if ((m = low.match(/\((\d{1,5})\)/))) qty = +m[1];
+    else if ((m = low.match(/:\s*(\d{1,5})\s*$/))) qty = +m[1];
+    else if ((m = low.match(/^(\d{1,5})\s*(?:x|×)\s/))) qty = +m[1];
+    else if ((m = low.match(/(?:^|\s)(\d{1,5})\s*$/))) qty = +m[1];
+    else if ((m = low.match(/^(\d{1,5})\s+(?=[a-z])/))) qty = +m[1];
+    const unit = /truffle/.test(low) ? 'Truffles' : /macaron|\bmacs?\b(?!\s*pop)/.test(low) && !/pop/.test(low) ? 'Macs' : 'Pops';
+    const cleaned = low.replace(/\b\d{6,}\b/g, ' ');
+    const fl = matchFlavor(cleaned) || piece.replace(/\b\d{6,}\b|\(\d+\)|(?:x|×)\s*\d+|\d+\s*(?:x|×)|:\s*\d+\s*$/gi, '').replace(/\bmac(aron)?\s*pops?\b|\bmacarons?\b/gi, '').replace(/\s+/g, ' ').trim() || piece;
+    items.push({ sku: fl + ' · ' + unit, units: qty || 0, unit, pops: unit === 'Pops' && qty ? qty : null });
+  });
+  const merged = {};
+  items.forEach(f => {
+    if (!merged[f.sku]) merged[f.sku] = { sku: f.sku, units: 0, unit: f.unit, pops: null };
+    merged[f.sku].units += f.units;
+    if (f.pops) merged[f.sku].pops = (merged[f.sku].pops || 0) + f.pops;
+  });
+  return Object.values(merged);
 }
 
 function setLoadingStatus(msg) {
@@ -3291,6 +3348,7 @@ function popsPerCase(order, flavor) {
 function parseSkus(order) {
   const raw = (order.product || '');
   if (!raw) return [];
+  if (order.productFromPortal) return parsePortalSkus(raw);
   // Palletized rows are written "Flavor — PO number": one flavor per row, quantity in the Qty (cases) column
   const structured = raw.match(/^\s*([^—–]+?)\s*[—–]\s*\S+\s*$/);
   if (structured) {
@@ -3530,7 +3588,8 @@ function renderSku() {
     `Flavors were read from <b>${parsedOrders.length}</b> of ${dated.length} order rows in this window. ` +
     (unparsed.length ? `<span class="lnk" onclick="showOrders('Orders where no flavor was recognized', SKU_STATE.unparsed, 'unparsed-orders')">${unparsed.length} have product text the parser didn't recognize</span>` : '0 have unrecognized product text') +
     (SKU_STATE.noText.length ? ` · <span class="lnk" onclick="showOrders('Orders with a blank product cell', SKU_STATE.noText, 'blank-product-orders')">${SKU_STATE.noText.length} have a blank product cell</span>` : '') +
-    '. Charts and tables only count flavors the parser recognized.';
+    '. Charts and tables only count flavors the parser recognized.' +
+    ' Retail SKUs from ' + (RETAIL_SKU_STATE.status === 'ok' ? RETAIL_SKU_STATE.tab + ' column ' + RETAIL_SKU_STATE.column + ': ' + RETAIL_SKU_STATE.rows + ' rows filled in.' : 'Retail Orders column O: ' + RETAIL_SKU_STATE.status + '.');
 
   makeChart('skuChart', {
     type: 'line',
