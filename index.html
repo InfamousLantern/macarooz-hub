@@ -744,7 +744,7 @@ html[data-theme="light"] .overlay { background: rgba(20,21,24,.22); }
         <button class="btn btn-quiet btn-sm" onclick="loadData()" id="refresh-btn" title="Reload from Google Sheets (R)"><i data-i="refresh"></i>Refresh</button>
         <button class="icon-btn" onclick="toggleTheme()" title="Toggle theme (T)" id="theme-btn" style="margin-left:auto"><i data-i="moon"></i></button>
       </div>
-      <div class="build">Live from Google Sheets · build 2026-12-23 owners+drilldown</div>
+      <div class="build">Live from Google Sheets · build 2026-12-23d</div>
     </div>
   </aside>
 
@@ -1284,13 +1284,13 @@ const SECTIONS = {
 // VERTICALS — account classification, saved to the sheet
 // ═════════════════════════════════════════════════════════
 const VERTICAL_OPTIONS = [
-  'Coffee Shop', 'Bakery', 'Restaurant', 'Resort / Hotel', 'Country Club',
+  'Coffee Shop', 'Cafe / Bakery', 'Restaurant', 'Resort / Hotel', 'Country Club',
   'Grocery / Market', 'Distributor', 'Big Box (Costco)', 'Stadium / Venue',
   'Corporate / Office', 'Gift Shop', 'Water Park / Attraction', 'Other',
 ];
 // A stable color per vertical for the map and charts (mid-tones that read on both themes)
 const VERTICAL_COLORS = {
-  'Coffee Shop': '#2fae96', 'Bakery': '#58c4b3', 'Restaurant': '#d9902f',
+  'Coffee Shop': '#2fae96', 'Cafe / Bakery': '#58c4b3', 'Restaurant': '#d9902f',
   'Resort / Hotel': '#8b6fd6', 'Country Club': '#3f86c6', 'Grocery / Market': '#3aa368',
   'Distributor': '#cc5a8c', 'Big Box (Costco)': '#dd6248', 'Stadium / Venue': '#a7834a',
   'Corporate / Office': '#7a8290', 'Gift Shop': '#c062a6', 'Water Park / Attraction': '#3aa9bf',
@@ -3257,7 +3257,8 @@ function jumpToCustomer(key) {
 // free-text product detail, plus order-level case counts
 // ═════════════════════════════════════════════════════════
 const FLAVOR_KEYS = [
-  'birthday','bday','strawberry cheesecake','strawberry','straw','cookies and cream','cookies n cream','cookies & cream','cookies','red velvet','red v','cinnamon roll','cinnamon','cotton candy','fruity cereal','fruity','cookie dough','pink strawberry rose','strawberry rose','rose','vanilla','chocolate hazelnut','chocolate chip','choc chip','chocolate','pistachio','lemon cake','lemon','dubai','sugar cookie','gingerbread','peppermint','carrot cake','rainbow sherbet','pina colada','chai','mango habanero','mango','salted caramel','matcha','watermelon lime','watermelon','blueberry','oatmeal','pumpkin spice','pumpkin','mini'
+  'birthday','bday','strawberry cheesecake','strawberry','straw','cookies and cream','cookies n cream','cookies & cream','cookies','red velvet','red v','cinnamon roll','cinnamon','cotton candy','fruity cereal','fruity','cookie dough','pink strawberry rose','strawberry rose','rose','vanilla','chocolate hazelnut','chocolate chip','choc chip','chocolate','pistachio','lemon cake','lemon','dubai','sugar cookie','gingerbread','peppermint','carrot cake','rainbow sherbet','pina colada','chai','mango habanero','mango','salted caramel','matcha','watermelon lime','watermelon','blueberry','oatmeal','pumpkin spice','pumpkin','mini',
+  'red velvet rose','straw rose','creamsicle','yellow cake','chocolate hatch','hatch','holiday box','truffle','3ct mixed','3 ct mixed','mixed 3ct'
 ];
 const FLAVOR_CANON = {
   'bday':'Birthday','birthday':'Birthday','straw':'Strawberry','strawberry':'Strawberry','strawberry cheesecake':'Strawberry Cheesecake',
@@ -3271,14 +3272,34 @@ const FLAVOR_CANON = {
   'rainbow sherbet':'Rainbow Sherbet','pina colada':'Pina Colada','chai':'Chai','mango habanero':'Mango Habanero','mango':'Mango Habanero',
   'salted caramel':'Salted Caramel','matcha':'Matcha','watermelon lime':'Watermelon Lime','watermelon':'Watermelon Lime','blueberry':'Blueberry',
   'oatmeal':'Oatmeal Cookie','pumpkin spice':'Pumpkin Spice','pumpkin':'Pumpkin Spice','mini':'Mini Macs',
+  'red velvet rose':'Red Velvet Rose','straw rose':'Strawberry Rose','creamsicle':'Creamsicle','yellow cake':'Yellow Cake',
+  'chocolate hatch':'Chocolate Hatch','hatch':'Chocolate Hatch','holiday box':'Holiday Box','truffle':'Truffles',
+  '3ct mixed':'3ct Mixed','3 ct mixed':'3ct Mixed','mixed 3ct':'3ct Mixed',
 };
 // Longest keys first so multi-word flavors win over their substrings
 // (e.g. "cookies and cream" before "cookies", "choc chip" before "chocolate").
 const FLAVOR_KEYS_SORTED = [...FLAVOR_KEYS].sort((a, b) => b.length - a.length);
 
+// Pops per case, for the estimate shown next to case counts.
+// Costco cases hold 12 clamshells of 10 (120 pops); other pallet pop cases hold 20.
+// Holiday boxes, truffles and 3-count mixed cases have no pop estimate.
+function popsPerCase(order, flavor) {
+  if (/Holiday Box|Truffles|3ct Mixed/.test(flavor)) return null;
+  return /costco/i.test(order.company || '') ? 120 : 20;
+}
+
 function parseSkus(order) {
   const raw = (order.product || '');
   if (!raw) return [];
+  // Palletized rows are written "Flavor — PO number": one flavor per row, quantity in the Qty (cases) column
+  const structured = raw.match(/^\s*([^—–]+?)\s*[—–]\s*\S+\s*$/);
+  if (structured) {
+    const left = structured[1].trim();
+    const fl = matchFlavor(left.toLowerCase()) || left.replace(/\b\w/g, ch => ch.toUpperCase());
+    const cases = order.qty > 0 ? order.qty : 0;
+    const ppc = popsPerCase(order, fl);
+    return [{ sku: fl + ' · Cases', units: cases, unit: 'Cases', pops: ppc && cases ? cases * ppc : null }];
+  }
   let text = raw.toLowerCase().replace(/\bstawberry\b/g, 'strawberry'); // common typo
   const wholeIsPop = /pop/.test(text) && !/mac(?!\s*pop)/.test(text.replace(/mac\s*pops?/g, ''));
 
@@ -3339,6 +3360,7 @@ function extractQtyFlavorPairs(seg) {
     let qty;
     if (m[1] && m[2]) qty = parseInt(m[1]) * parseInt(m[2]);
     else qty = parseInt((m[3] || '').replace(/,/g, ''));
+    if (!(m[1] && m[2]) && (m[3] || '').replace(/,/g, '').length >= 6) continue; // item code or PO, not a quantity
     marks.push({ index: m.index, end: re.lastIndex, qty });
   }
   if (!marks.length) return [];
@@ -3467,6 +3489,7 @@ function renderSku() {
 
   // aggregate
   const totals = {};            // sku -> units
+  const popsTot = {};           // sku -> estimated pops (pallet cases only)
   const series = {};            // sku -> { bucketKey -> units }
   const bucketsSet = new Set();
   const caseSeries = {};        // bucketKey -> cases
@@ -3477,6 +3500,7 @@ function renderSku() {
     if (o.qty != null && o.qty > 0) caseSeries[bk] = (caseSeries[bk] || 0) + o.qty;
     parseSkus(o).forEach(f => {
       totals[f.sku] = (totals[f.sku] || 0) + f.units;
+      if (f.pops) popsTot[f.sku] = (popsTot[f.sku] || 0) + f.pops;
       (series[f.sku] = series[f.sku] || {})[bk] = (series[f.sku][bk] || 0) + f.units;
     });
   });
@@ -3529,11 +3553,11 @@ function renderSku() {
   const allSkus = Object.entries(totals).sort((a, b) => b[1] - a[1]);
   const total = allSkus.reduce((s, [, u]) => s + u, 0) || 1;
   document.getElementById('sku-table').innerHTML =
-    '<thead><tr><th>SKU</th><th class="num-cell">Units</th><th class="num-cell">Share</th></tr></thead><tbody>' +
+    '<thead><tr><th>SKU</th><th class="num-cell">Qty</th><th class="num-cell">Est. pops</th><th class="num-cell">Share</th></tr></thead><tbody>' +
     (allSkus.length ? allSkus.map(([sku, units]) => {
       const pct = units / total * 100;
-      return `<tr class="tr-click" onclick="drillSku('${escAttr(sku)}')"><td>${esc(sku)}</td><td class="num-cell" data-raw="${units}">${units.toLocaleString()}</td><td class="num-cell bar-cell" data-raw="${pct.toFixed(1)}"><span class="bar" style="width:${pct.toFixed(1)}%;left:auto;right:0"></span><span>${pct.toFixed(1)}%</span></td></tr>`;
-    }).join('') : emptyRow(3, 'No SKU details parsed in this window. Widen the date range.')) +
+      return `<tr class="tr-click" onclick="drillSku('${escAttr(sku)}')"><td>${esc(sku)}</td><td class="num-cell" data-raw="${units}">${units.toLocaleString()}</td><td class="num-cell" data-raw="${popsTot[sku] || ''}">${popsTot[sku] ? popsTot[sku].toLocaleString() : '<span class="muted">—</span>'}</td><td class="num-cell bar-cell" data-raw="${pct.toFixed(1)}"><span class="bar" style="width:${pct.toFixed(1)}%;left:auto;right:0"></span><span>${pct.toFixed(1)}%</span></td></tr>`;
+    }).join('') : emptyRow(4, 'No SKU details parsed in this window. Widen the date range.')) +
     '</tbody>';
 }
 
