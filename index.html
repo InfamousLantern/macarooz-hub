@@ -620,6 +620,27 @@ html[data-theme="light"] .overlay { background: rgba(20,21,24,.22); }
 @keyframes ld { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
 .loading-status { font-size: 11.5px; color: var(--text-3); min-height: 16px; }
 
+.modal {
+  position: fixed; left: 50%; top: 7vh; width: 1040px; max-width: calc(100vw - 24px); max-height: 84vh; z-index: 320;
+  background: var(--raised); border-radius: 12px; box-shadow: var(--shadow-pop); display: flex; flex-direction: column; overflow: hidden;
+  opacity: 0; transform: translate(-50%, -6px) scale(.985); pointer-events: none;
+  transition: opacity .14s var(--ease), transform .14s var(--ease);
+}
+.modal.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.modal-head { display: flex; align-items: center; gap: 12px; padding: 14px 14px 12px 18px; border-bottom: 1px solid var(--line); }
+.modal-title { font-size: 14px; font-weight: 600; letter-spacing: -.012em; }
+.modal-sub { font-size: 12px; color: var(--text-3); margin-top: 2px; font-variant-numeric: tabular-nums; }
+.modal-head .mh-actions { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+.modal-body { overflow: auto; flex: 1; }
+.modal-body .table-wrap { border: 0; border-radius: 0; overflow: visible; }
+.modal-body .product-cell { max-width: 380px; white-space: normal; }
+.parsed { font-size: 11.5px; color: var(--text-2); line-height: 1.5; min-width: 190px; }
+.modal-body td.mono { white-space: nowrap; }
+.drill-hint { font-size: 11.5px; color: var(--text-3); }
+.drill-hint .lnk, .lnk { color: var(--accent); cursor: pointer; }
+.drill-hint .lnk:hover, .lnk:hover { text-decoration: underline; text-underline-offset: 2px; }
+.owner-tag { font-size: 11px; color: var(--text-3); margin-left: 4px; }
+
 /* ════════════════════════════════════════════════════════════
    RESPONSIVE
    ════════════════════════════════════════════════════════════ */
@@ -903,7 +924,7 @@ html[data-theme="light"] .overlay { background: rgba(20,21,24,.22); }
           <div class="strip" id="acq-strip" style="grid-template-columns:1.5fr 1fr 1fr 1fr 1.1fr"></div>
           <div class="panel">
             <div class="panel-h">
-              <h2>New accounts over time</h2>
+              <h2>New accounts over time</h2><span class="hint">click a bar for the accounts</span>
               <span class="hint" id="acq-chart-hint"></span>
               <div class="tools">
                 <select class="input input-sm" id="acq-bucket" onchange="renderAcquisition()">
@@ -952,7 +973,7 @@ html[data-theme="light"] .overlay { background: rgba(20,21,24,.22); }
           </div>
           <div class="grid g-1-2">
             <div class="panel">
-              <div class="panel-h"><h2>Reorder outlook</h2><span class="hint">expected reorders, next 8 weeks</span></div>
+              <div class="panel-h"><h2>Reorder outlook</h2><span class="hint">next 8 weeks · click a bar</span></div>
               <div class="panel-b"><div class="chart-box"><canvas id="outlookChart"></canvas></div></div>
             </div>
             <div class="panel">
@@ -1006,7 +1027,7 @@ html[data-theme="light"] .overlay { background: rgba(20,21,24,.22); }
         <div class="ana-section" id="ana-sku">
           <div class="panel">
             <div class="panel-h">
-              <h2>SKU pacing</h2><span class="hint">top 8 by units, in window</span>
+              <h2>SKU pacing</h2><span class="hint">top 8 by units, in window · click a point to see that period's orders</span>
               <div class="tools">
                 <label class="control-group" style="cursor:pointer"><input type="checkbox" id="sku-include-pallet" checked onchange="renderSku()"> Include palletized</label>
                 <select class="input input-sm" id="sku-bucket" onchange="renderSku()">
@@ -1015,16 +1036,17 @@ html[data-theme="light"] .overlay { background: rgba(20,21,24,.22); }
               </div>
             </div>
             <div class="panel-b"><div class="chart-box tall"><canvas id="skuChart"></canvas></div></div>
+            <div class="panel-foot" id="sku-foot"></div>
           </div>
           <div class="grid g-1-2">
             <div class="panel">
-              <div class="panel-h"><h2>Units by SKU</h2>
+              <div class="panel-h"><h2>Units by SKU</h2><span class="hint">click a row for its orders</span>
                 <div class="tools"><button class="icon-btn" title="Export CSV" onclick="exportTable('sku-table','units-by-sku')"><i data-i="download"></i></button></div>
               </div>
               <div class="panel-b flush"><div class="table-wrap scroll"><table class="data-table" id="sku-table" data-export="Units by SKU"></table></div></div>
             </div>
             <div class="panel">
-              <div class="panel-h"><h2>Cases / boxes ordered</h2><span class="hint">in window</span></div>
+              <div class="panel-h"><h2>Order quantity</h2><span class="hint">sum of the Qty column · click a bar for the orders</span></div>
               <div class="panel-b"><div class="chart-box"><canvas id="caseChart"></canvas></div></div>
             </div>
           </div>
@@ -1073,6 +1095,13 @@ html[data-theme="light"] .overlay { background: rgba(20,21,24,.22); }
 
         <!-- QUALITY -->
         <div class="ana-section" id="ana-quality">
+          <div class="panel">
+            <div class="panel-h"><h2>Revenue coverage</h2><span class="hint" id="coverage-hint">in window · use this to reconcile against QuickBooks</span>
+              <div class="tools"><button class="icon-btn" title="Export CSV" onclick="exportTable('coverage-table','revenue-coverage')"><i data-i="download"></i></button></div>
+            </div>
+            <div class="panel-b flush"><div class="table-wrap"><table class="data-table no-sort" id="coverage-table" data-export="Revenue coverage"></table></div></div>
+            <div class="panel-foot">Hub revenue is the sum of the revenue cell on each order row. Rows with a blank or zero revenue cell add nothing, undated rows only count under All, and rows dated after today are left out of rolling windows. Click a "missing $" count to see those rows.</div>
+          </div>
           <div class="panel">
             <div class="panel-h"><h2>Cleanup checklist</h2><span class="hint" id="quality-summary"></span></div>
             <div class="panel-b text-block">Order rows that need attention in your Google Sheets. Fix the cell in the listed tab and row, then hit Refresh and the item drops off.</div>
@@ -1153,6 +1182,18 @@ html[data-theme="light"] .overlay { background: rgba(20,21,24,.22); }
   </div>
 </div>
 
+<div class="overlay" id="modal-overlay" onclick="closeModal()"></div>
+<div class="modal" id="modal" role="dialog" aria-label="Details">
+  <div class="modal-head">
+    <div><div class="modal-title" id="modal-title"></div><div class="modal-sub" id="modal-sub"></div></div>
+    <div class="mh-actions">
+      <button class="btn btn-sm" onclick="exportTable('modal-table', MODAL_EXPORT)"><i data-i="download"></i>CSV</button>
+      <button class="icon-btn" onclick="closeModal()" title="Close (Esc)"><i data-i="x"></i></button>
+    </div>
+  </div>
+  <div class="modal-body"><div class="table-wrap"><table class="data-table" id="modal-table"></table></div></div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -1162,7 +1203,7 @@ html[data-theme="light"] .overlay { background: rgba(20,21,24,.22); }
 const ENDPOINT = 'https://script.google.com/macros/s/AKfycbxa8QBMo-7pATbqFWCirTaOpyG_oMk0Gey1ZVzoFqeHYkPKmhPPp8JY4tKBqSVKHYy9fA/exec';
 const ANALYTICS_PASSWORD = 'LetItRide';
 // Paste the web app URL of the separate "Reorder Alerts" Apps Script here after deploying it.
-const ALERTS_ENDPOINT = 'PASTE_ALERTS_SCRIPT_URL_HERE';
+const ALERTS_ENDPOINT = 'https://script.google.com/macros/s/AKfycbxK4WVkuV1_cRYrCZM5U4QMiCMICBnz-PrvUqtJLuxPTFqexQ8WIbFrfohT3A8v_I1FHQ/exec';
 // These mirror the CONFIG in the alerts script so the preview matches the email.
 const ALERT_SCHEDULE_TEXT = 'Mondays, 8:00 AM Central';
 const ALERT_LOOKBACK_DAYS = 365;
@@ -1493,6 +1534,11 @@ function buildCustomers() {
     for (const o of [...g.orders].reverse()) {
       if (o.rep) { owner = String(o.rep).trim(); break; }
     }
+    // a manual owner set in the hub (saved with the contact overrides) wins
+    const autoOwner = owner;
+    const ovRec = CONTACT_OVERRIDES[normName(g.name)];
+    const ownerOverride = ovRec && ovRec.owner ? ovRec.owner : '';
+    if (ownerOverride) owner = ownerOverride === '__none' ? '' : ownerOverride;
 
     // contact record: take the best non-empty value for each field across every
     // directory row that matches this customer's canonical name or any alias
@@ -1568,6 +1614,8 @@ function buildCustomers() {
       location: loc,
       contact: contact,
       owner: owner,
+      autoOwner: autoOwner,
+      ownerOverride: ownerOverride,
       vertical: verticalFor(g.name),
       paymentTerms: contact.paymentTerms || '',
       outstanding: outstanding,
@@ -1582,6 +1630,16 @@ function buildCustomers() {
         .filter(Boolean).join(' ').toLowerCase(),
     };
   });
+  CUST_BY_KEY = {};
+  CUSTOMERS.forEach(c => { CUST_BY_KEY[c.key] = c; });
+}
+
+// The customer profile an order row belongs to (same grouping rule as buildCustomers)
+let CUST_BY_KEY = {};
+function customerForOrder(o, lookup) {
+  const canonical = canonicalFor(o.company, lookup || buildAliasLookup());
+  const key = canonical ? 'canon::' + normName(canonical) : 'auto::' + normName(o.company);
+  return CUST_BY_KEY[key] || null;
 }
 
 function ownerList() {
@@ -2134,6 +2192,11 @@ function renderDetail(c) {
           ${VERTICAL_OPTIONS.map(v => `<option value="${escAttr(v)}"${c.vertical === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}
         </select>
         <span class="save-status" id="vertical-status"></span>
+        <span class="field-label" style="margin-left:10px">Owner</span>
+        <select class="input input-sm" onchange="setOwner('${escAttr(c.key)}', this.value)" title="Account owner (who gets this account in the reorder email)">
+          ${ownerOptionsHtml(c)}
+        </select>
+        <span class="save-status" id="owner-status"></span>
         <span style="margin-left:auto;display:flex;gap:6px">
           <button class="btn btn-sm" onclick="exportTable('orders-table','orders-${escAttr(squashName(c.name))}')">${icon('download')}Orders CSV</button>
           <button class="btn btn-sm" onclick="printReport()">${icon('printer')}Print</button>
@@ -2174,6 +2237,154 @@ function renderDetail(c) {
         </table>
       </div>
     </div>`;
+}
+
+// ═════════════════════════════════════════════════════════
+// ACCOUNT OWNER — manual override, saved with the contact overrides
+// ═════════════════════════════════════════════════════════
+function ownerOptionsHtml(c) {
+  const names = new Set(ownerList());
+  if (c.autoOwner) names.add(c.autoOwner);
+  const cur = c.ownerOverride || '__auto';
+  let html = `<option value="__auto"${cur === '__auto' ? ' selected' : ''}>Automatic${c.autoOwner ? ' (' + esc(c.autoOwner) + ')' : ' (none)'}</option>`;
+  [...names].sort((a, b) => a.localeCompare(b)).forEach(n => {
+    html += `<option value="${escAttr(n)}"${cur === n ? ' selected' : ''}>${esc(n)}</option>`;
+  });
+  html += `<option value="__none"${cur === '__none' ? ' selected' : ''}>Unassigned</option>`;
+  html += `<option value="__new">Add a new owner…</option>`;
+  return html;
+}
+
+async function setOwner(key, val) {
+  const c = CUSTOMERS.find(x => x.key === key);
+  if (!c) return;
+  if (val === '__new') {
+    const name = (prompt('New owner name (spell it the way it appears in the order sheets):') || '').trim();
+    if (!name) { renderDetail(c); return; }
+    val = name;
+  }
+  const nk = normName(c.name);
+  if (!CONTACT_OVERRIDES[nk]) CONTACT_OVERRIDES[nk] = {};
+  if (val === '__auto') delete CONTACT_OVERRIDES[nk].owner;
+  else CONTACT_OVERRIDES[nk].owner = val;
+  try { localStorage.setItem('mrz-contact-cache', JSON.stringify(CONTACT_OVERRIDES)); } catch(e) {}
+  buildCustomers();
+  populateOwnerSelects();
+  const fresh = CUSTOMERS.find(x => x.key === key) || c;
+  renderDetail(fresh);
+  const st = document.getElementById('owner-status');
+  if (st) { st.className = 'save-status'; st.textContent = 'Saving…'; }
+  try {
+    const res = await fetch(ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'saveStore', key: 'contactOverrides', value: CONTACT_OVERRIDES }),
+    });
+    const data = await res.json();
+    if (!data || !data.ok) throw new Error(data && data.error ? data.error : 'Save failed');
+    const st2 = document.getElementById('owner-status');
+    if (st2) { st2.className = 'save-status ok'; st2.textContent = 'Saved'; }
+    toast('Owner updated', 'ok');
+  } catch (err) {
+    const st2 = document.getElementById('owner-status');
+    if (st2) { st2.className = 'save-status err'; st2.textContent = 'Saved locally only (' + err.message + ')'; }
+    toast('Owner saved locally only', 'err');
+  }
+  applyFilters();
+  updateNavCounts();
+}
+
+// ═════════════════════════════════════════════════════════
+// DRILL-DOWN MODAL
+// ═════════════════════════════════════════════════════════
+let MODAL_EXPORT = 'detail';
+function openModal(title, sub, theadHtml, rowsHtml, exportName) {
+  closeAllPops();
+  MODAL_EXPORT = exportName || 'detail';
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-sub').textContent = sub || '';
+  document.getElementById('modal-table').innerHTML = '<thead>' + theadHtml + '</thead><tbody>' + rowsHtml + '</tbody>';
+  document.querySelector('#modal .modal-body').scrollTop = 0;
+  document.getElementById('modal-overlay').classList.add('show');
+  document.getElementById('modal').classList.add('show');
+}
+function closeModal() {
+  document.getElementById('modal-overlay').classList.remove('show');
+  document.getElementById('modal').classList.remove('show');
+}
+function chartCursor(e, els) { if (e.native && e.native.target) e.native.target.style.cursor = els.length ? 'pointer' : 'default'; }
+
+// One row per order row in the sheets, with what the SKU parser read from it
+function orderDrillRows(orders) {
+  const lookup = buildAliasLookup();
+  return orders.map(o => {
+    const c = customerForOrder(o, lookup);
+    const skus = parseSkus(o);
+    const parsed = skus.length
+      ? skus.map(f => esc(f.sku) + (f.units ? ' <span class="muted">× ' + f.units.toLocaleString() + '</span>' : ' <span class="muted">(no qty)</span>')).join('<br>')
+      : '<span class="warn">no flavor recognized</span>';
+    return `<tr class="tr-click" onclick="jumpToCustomer('${escAttr(c ? c.key : '')}')">
+      <td class="date-cell" data-raw="${escAttr(o.date || '')}">${fmtDate(o.date)}</td>
+      <td class="name-cell" data-raw="${escAttr(c ? c.name : o.company)}">${esc(c ? c.name : o.company)}</td>
+      <td class="dim">${c && c.owner ? esc(c.owner) : '<span class="muted">—</span>'}</td>
+      <td>${srcBadge(o.source)}</td>
+      <td class="product-cell" data-raw="${escAttr(o.product || '')}">${o.product ? esc(o.product) : '<span class="muted">—</span>'}</td>
+      <td class="parsed" data-raw="${escAttr(skus.map(f => f.sku + ' x' + f.units).join('; '))}">${parsed}</td>
+      <td class="num-cell">${o.qty != null ? o.qty : ''}</td>
+      <td class="num-cell" data-raw="${o.revenue > 0 ? o.revenue : ''}">${o.revenue > 0 ? fmtMoneyFull(o.revenue) : '<span class="muted">—</span>'}</td>
+      <td class="mono" data-raw="${escAttr((o.sheet || '') + (o.row ? ' row ' + o.row : ''))}">${esc(o.sheet || '')}${o.row ? ' · ' + o.row : ''}</td>
+    </tr>`;
+  }).join('') || emptyRow(9, 'No orders.');
+}
+const ORDER_DRILL_HEAD = '<tr><th>Date</th><th>Account</th><th>Owner</th><th>Source</th><th>Product text (as entered)</th><th>Flavors read</th><th class="num-cell">Qty</th><th class="num-cell">Revenue</th><th>Tab · row</th></tr>';
+function orderDrillSub(orders) {
+  const qty = orders.reduce((s, o) => s + (o.qty > 0 ? o.qty : 0), 0);
+  const rev = orders.reduce((s, o) => s + (o.revenue > 0 ? o.revenue : 0), 0);
+  const parsed = orders.filter(o => parseSkus(o).length).length;
+  return orders.length + ' order rows · Qty total ' + qty.toLocaleString() + ' · ' + fmtMoneyFull(rev) + ' · flavors read on ' + parsed + ' of ' + orders.length;
+}
+function showOrders(title, orders, exportName) {
+  const sorted = [...orders].sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.qty || 0) - (a.qty || 0));
+  openModal(title, orderDrillSub(sorted), ORDER_DRILL_HEAD, orderDrillRows(sorted), exportName);
+}
+
+// ═════════════════════════════════════════════════════════
+// REVENUE COVERAGE (Data quality)
+// ═════════════════════════════════════════════════════════
+let COVERAGE_STATE = {};
+function renderCoverage() {
+  const [f, t] = getRangeBounds();
+  const inR = RAW_ORDERS.filter(o => orderInRange(o, f, t));
+  const sources = [...new Set(RAW_ORDERS.map(o => o.source))].sort();
+  COVERAGE_STATE = {};
+  let tot = { n: 0, w: 0, rev: 0 };
+  const rows = sources.map(s => {
+    const list = inR.filter(o => o.source === s);
+    const missing = list.filter(o => !(o.revenue > 0));
+    const rev = list.reduce((a, o) => a + (o.revenue > 0 ? o.revenue : 0), 0);
+    COVERAGE_STATE[s] = missing;
+    tot.n += list.length; tot.w += list.length - missing.length; tot.rev += rev;
+    const pct = list.length ? Math.round((list.length - missing.length) / list.length * 100) : 0;
+    return `<tr>
+      <td>${srcBadge(s)}</td>
+      <td class="num-cell">${list.length}</td>
+      <td class="num-cell">${list.length - missing.length}</td>
+      <td class="num-cell" data-raw="${missing.length}">${missing.length ? `<span class="lnk" onclick="showOrders('${escAttr(s)} rows with no revenue', COVERAGE_STATE['${escAttr(s)}'], 'missing-revenue-${escAttr(s.toLowerCase())}')">${missing.length} missing $</span>` : '<span class="muted">0</span>'}</td>
+      <td class="num-cell bar-cell" data-raw="${pct}"><span class="bar" style="width:${pct}%;left:auto;right:0"></span><span>${pct}%</span></td>
+      <td class="num-cell" data-raw="${rev.toFixed(2)}">${fmtMoneyFull(rev)}</td>
+    </tr>`;
+  }).join('');
+  const undated = RAW_ORDERS.filter(o => !o.date);
+  const future = RAW_ORDERS.filter(o => o.date && o.date > todayIso());
+  const undatedRev = undated.reduce((a, o) => a + (o.revenue > 0 ? o.revenue : 0), 0);
+  const futureRev = future.reduce((a, o) => a + (o.revenue > 0 ? o.revenue : 0), 0);
+  document.getElementById('coverage-table').innerHTML =
+    '<thead><tr><th>Source</th><th class="num-cell">Order rows</th><th class="num-cell">With $</th><th class="num-cell">Missing $</th><th class="num-cell">% with $</th><th class="num-cell">Revenue</th></tr></thead><tbody>' +
+    (rows || emptyRow(6, 'No orders in this window.')) +
+    (tot.n ? `<tr><td class="name-cell">Total</td><td class="num-cell">${tot.n}</td><td class="num-cell">${tot.w}</td><td class="num-cell">${tot.n - tot.w}</td><td class="num-cell">${Math.round(tot.w / tot.n * 100)}%</td><td class="num-cell name-cell" data-raw="${tot.rev.toFixed(2)}">${fmtMoneyFull(tot.rev)}</td></tr>` : '') +
+    '</tbody>';
+  document.getElementById('coverage-hint').textContent =
+    'in window · not counted: ' + undated.length + ' undated rows (' + (fmtMoneyShort(undatedRev) || '$0') + ') and ' + future.length + ' future-dated rows (' + (fmtMoneyShort(futureRev) || '$0') + ')';
 }
 
 // ═════════════════════════════════════════════════════════
@@ -2424,6 +2635,7 @@ function vertCell(v) { return v ? `<span class="vchip"><span class="v-dot" style
 // DATA QUALITY — live cleanup checklist tied to sheet rows
 // ═════════════════════════════════════════════════════════
 function renderQuality() {
+  renderCoverage();
   const today = todayIso();
 
   // Undated: orders with no parseable date. Group nothing, list each with tab+row.
@@ -2586,7 +2798,20 @@ function renderReorders() {
       label: 'Expected reorders', data: counts,
       backgroundColor: counts.map((_, i) => i === 0 ? acc : withAlpha(acc, .45)), borderRadius: 3, maxBarThickness: 34,
     }] },
-    options: { maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { afterLabel: ctx => 'Lifetime value ' + (fmtMoneyShort(revs[ctx.dataIndex]) || '$0') } } }, scales: axes({ intY: true }) },
+    options: { maintainAspectRatio: false, onHover: chartCursor,
+      onClick: (e, els) => {
+        if (!els.length) return;
+        const i = els[0].index;
+        const list = scored.filter(x => !x.info.overdue && x.info.next && bucketKey(x.info.next < weeks[0] ? weeks[0] : x.info.next, 'week') === weeks[i])
+          .sort((a, b) => a.info.next.localeCompare(b.info.next));
+        const rows = list.map(x => `<tr class="tr-click" onclick="jumpToCustomer('${escAttr(x.c.key)}')">
+          <td class="name-cell">${esc(x.c.name)}</td><td class="dim">${x.c.owner ? esc(x.c.owner) : '<span class="muted">Unassigned</span>'}</td>
+          <td>${vertCell(x.c.vertical)}</td><td class="num-cell" data-raw="${x.c.lastOrder}">${fmtShortDate(x.c.lastOrder)}</td>
+          <td class="num-cell" data-raw="${Math.round(x.info.exp)}">${Math.round(x.info.exp)}d</td><td class="num-cell" data-raw="${x.info.next}">${fmtShortDate(x.info.next)}</td>
+          <td data-raw="${escAttr(statusText(x.info))}">${statusPill(x.info)}</td><td class="num-cell" data-raw="${x.c.totalRevenue || 0}">${x.c.totalRevenue ? fmtMoneyShort(x.c.totalRevenue) : '—'}</td></tr>`).join('') || emptyRow(8, 'No accounts expected this week.');
+        openModal('Expected reorders · ' + (i === 0 ? 'this week' : 'week of ' + fmtDate(weeks[i])), list.length + ' accounts', '<tr><th>Account</th><th>Owner</th><th>Vertical</th><th class="num-cell">Last order</th><th class="num-cell">Usual gap</th><th class="num-cell">Expected</th><th>Status</th><th class="num-cell">Lifetime</th></tr>', rows, 'expected-reorders-' + weeks[i]);
+      },
+      plugins: { legend: { display: false }, tooltip: { callbacks: { afterLabel: ctx => 'Lifetime value ' + (fmtMoneyShort(revs[ctx.dataIndex]) || '$0') } } }, scales: axes({ intY: true }) },
   });
 }
 
@@ -2645,6 +2870,14 @@ function renderAcquisition() {
         ],
       },
       options: { maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+        onHover: chartCursor,
+        onClick: (e, els, chart) => {
+          const pts = chart.getElementsAtEventForMode(e, 'index', { intersect: false }, true);
+          if (!pts.length) return;
+          const k = keys[pts[0].index];
+          const list = withOrders.filter(c => inR(c.firstOrder) && bucketKey(c.firstOrder, bucket) === k);
+          drillAcquired(list, fmtBucket(k, bucket === 'month' ? 'month' : 'day'), bucket);
+        },
         plugins: { legend: { position: 'top', align: 'end' } },
         scales: Object.assign(axes({ intY: true }), { y1: { position: 'right', beginAtZero: false, grid: { display: false }, border: { display: false }, ticks: { precision: 0 } } }) },
     });
@@ -2695,6 +2928,33 @@ function renderAcquisition() {
       <td class="num-cell" data-raw="${d.rev}">${fmtMoneyShort(d.rev) || '—'}</td>
     </tr>`).join('') : emptyRow(3, 'No new accounts in this window.')) +
     '</tbody>';
+}
+
+function drillAcquired(list, label, bucket) {
+  const rows = [...list].sort((a, b) => (a.firstOrder || '').localeCompare(b.firstOrder || '')).map(c => {
+    const firsts = c.orders.filter(o => o.date === c.firstOrder);
+    const prod = firsts.map(o => o.product).filter(Boolean).join(' | ');
+    const firstRev = firsts.reduce((s, o) => s + (o.revenue > 0 ? o.revenue : 0), 0);
+    const skus = {};
+    firsts.forEach(o => parseSkus(o).forEach(f => { skus[f.sku] = (skus[f.sku] || 0) + f.units; }));
+    const skuTxt = Object.keys(skus).map(k => esc(k) + (skus[k] ? ' <span class="muted">× ' + skus[k].toLocaleString() + '</span>' : '')).join('<br>');
+    return `<tr class="tr-click" onclick="jumpToCustomer('${escAttr(c.key)}')">
+      <td class="name-cell">${esc(c.name)}</td>
+      <td class="dim">${c.owner ? esc(c.owner) : '<span class="muted">Unassigned</span>'}</td>
+      <td>${vertCell(c.vertical)}</td>
+      <td class="date-cell" data-raw="${c.firstOrder}">${fmtDate(c.firstOrder)}</td>
+      <td class="product-cell" data-raw="${escAttr(prod)}">${prod ? esc(prod) : '<span class="muted">—</span>'}</td>
+      <td class="parsed" data-raw="${escAttr(Object.keys(skus).join('; '))}">${skuTxt || '<span class="muted">—</span>'}</td>
+      <td class="num-cell" data-raw="${firstRev}">${firstRev ? fmtMoneyFull(firstRev) : '—'}</td>
+      <td class="num-cell">${c.orderDateCount - 1}</td>
+      <td class="num-cell" data-raw="${c.totalRevenue || 0}">${c.totalRevenue ? fmtMoneyShort(c.totalRevenue) : '—'}</td>
+    </tr>`;
+  }).join('') || emptyRow(9, 'No new accounts in this period.');
+  const rev = list.reduce((s, c) => s + (c.totalRevenue || 0), 0);
+  openModal('New accounts · ' + (bucket === 'week' ? 'week of ' : '') + label,
+    list.length + ' account' + (list.length !== 1 ? 's' : '') + ' · ' + (fmtMoneyShort(rev) || '$0') + ' lifetime revenue',
+    '<tr><th>Account</th><th>Owner</th><th>Vertical</th><th>First order</th><th>What they ordered first</th><th>Flavors read</th><th class="num-cell">First order $</th><th class="num-cell">Reorders</th><th class="num-cell">Lifetime</th></tr>',
+    rows, 'new-accounts-' + label.toLowerCase().replace(/[^a-z0-9]+/g, '-'));
 }
 
 // ═════════════════════════════════════════════════════════
@@ -2980,6 +3240,8 @@ function listAccounts(items, label) {
 }
 
 function jumpToCustomer(key) {
+  if (!key) return;
+  closeModal();
   if (geoState.map) geoState.map.closePopup();
   navTo('customers');
   // make sure the customer is visible: clear search, keep range
@@ -3222,6 +3484,29 @@ function renderSku() {
   const bucketKeys = [...bucketsSet].sort();
   const topSkus = Object.entries(totals).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k]) => k);
   const pal = seriesColors();
+  SKU_STATE = { orders, bucket, bucketKeys };
+  const drillAt = i => {
+    const bk = bucketKeys[i];
+    const list = orders.filter(o => o.date && bucketKey(o.date, bucket) === bk);
+    showOrders((bucket === 'day' ? fmtDate(bk) : bucket === 'week' ? 'Week of ' + fmtDate(bk) : fmtBucket(bk, 'month')) + ' · orders', list, 'orders-' + bk);
+  };
+  const onClickIdx = (e, els, chart) => {
+    const pts = chart.getElementsAtEventForMode(e, 'index', { intersect: false }, true);
+    if (pts.length) drillAt(pts[0].index);
+  };
+
+  // parser diagnostic: how many orders in window had a recognizable flavor
+  const dated = orders.filter(o => o.date);
+  const withText = dated.filter(o => o.product);
+  const parsedOrders = dated.filter(o => parseSkus(o).length);
+  const unparsed = withText.filter(o => !parseSkus(o).length);
+  SKU_STATE.unparsed = unparsed;
+  SKU_STATE.noText = dated.filter(o => !o.product);
+  document.getElementById('sku-foot').innerHTML =
+    `Flavors were read from <b>${parsedOrders.length}</b> of ${dated.length} order rows in this window. ` +
+    (unparsed.length ? `<span class="lnk" onclick="showOrders('Orders where no flavor was recognized', SKU_STATE.unparsed, 'unparsed-orders')">${unparsed.length} have product text the parser didn't recognize</span>` : '0 have unrecognized product text') +
+    (SKU_STATE.noText.length ? ` · <span class="lnk" onclick="showOrders('Orders with a blank product cell', SKU_STATE.noText, 'blank-product-orders')">${SKU_STATE.noText.length} have a blank product cell</span>` : '') +
+    '. Charts and tables only count flavors the parser recognized.';
 
   makeChart('skuChart', {
     type: 'line',
@@ -3232,13 +3517,13 @@ function renderSku() {
         borderColor: pal[i % pal.length], backgroundColor: pal[i % pal.length], tension: 0.3, pointRadius: 0, pointHoverRadius: 3,
       })),
     },
-    options: { maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { position: 'bottom' } }, scales: axes({ intY: true }) },
+    options: { maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, onClick: onClickIdx, onHover: chartCursor, plugins: { legend: { position: 'bottom' } }, scales: axes({ intY: true }) },
   });
 
   makeChart('caseChart', {
     type: 'bar',
-    data: { labels: bucketKeys.map(k => fmtBucket(k, bucket)), datasets: [{ label: 'Cases / boxes', data: bucketKeys.map(bk => caseSeries[bk] || 0), backgroundColor: cssVar('--accent'), borderRadius: 3, maxBarThickness: 26 }] },
-    options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: axes({ intY: true }) },
+    data: { labels: bucketKeys.map(k => fmtBucket(k, bucket)), datasets: [{ label: 'Qty total', data: bucketKeys.map(bk => caseSeries[bk] || 0), backgroundColor: cssVar('--accent'), borderRadius: 3, maxBarThickness: 26 }] },
+    options: { maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, onClick: onClickIdx, onHover: chartCursor, plugins: { legend: { display: false } }, scales: axes({ intY: true }) },
   });
 
   const allSkus = Object.entries(totals).sort((a, b) => b[1] - a[1]);
@@ -3247,9 +3532,15 @@ function renderSku() {
     '<thead><tr><th>SKU</th><th class="num-cell">Units</th><th class="num-cell">Share</th></tr></thead><tbody>' +
     (allSkus.length ? allSkus.map(([sku, units]) => {
       const pct = units / total * 100;
-      return `<tr><td>${esc(sku)}</td><td class="num-cell" data-raw="${units}">${units.toLocaleString()}</td><td class="num-cell bar-cell" data-raw="${pct.toFixed(1)}"><span class="bar" style="width:${pct.toFixed(1)}%;left:auto;right:0"></span><span>${pct.toFixed(1)}%</span></td></tr>`;
+      return `<tr class="tr-click" onclick="drillSku('${escAttr(sku)}')"><td>${esc(sku)}</td><td class="num-cell" data-raw="${units}">${units.toLocaleString()}</td><td class="num-cell bar-cell" data-raw="${pct.toFixed(1)}"><span class="bar" style="width:${pct.toFixed(1)}%;left:auto;right:0"></span><span>${pct.toFixed(1)}%</span></td></tr>`;
     }).join('') : emptyRow(3, 'No SKU details parsed in this window. Widen the date range.')) +
     '</tbody>';
+}
+
+let SKU_STATE = {};
+function drillSku(sku) {
+  const list = (SKU_STATE.orders || []).filter(o => parseSkus(o).some(f => f.sku === sku));
+  showOrders(sku + ' · orders in window', list, 'sku-' + sku.toLowerCase().replace(/[^a-z0-9]+/g, '-'));
 }
 
 // ═════════════════════════════════════════════════════════
@@ -3599,7 +3890,7 @@ document.addEventListener('keydown', e => {
     document.getElementById('palette').classList.contains('show') ? closePalette() : openPalette();
     return;
   }
-  if (e.key === 'Escape') { closePalette(); closeMergeDrawer(); closeAllPops(); if (typing) e.target.blur(); return; }
+  if (e.key === 'Escape') { closePalette(); closeModal(); closeMergeDrawer(); closeAllPops(); if (typing) e.target.blur(); return; }
   if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
   if (document.getElementById('palette').classList.contains('show')) return;
   if (e.key === '/') { e.preventDefault(); if (currentView === 'customers') document.getElementById('search').focus(); else openPalette(); }
